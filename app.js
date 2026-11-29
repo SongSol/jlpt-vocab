@@ -1,5 +1,5 @@
 // 배포할 때마다 올림 (앱 상단 오른쪽에 표시돼서 폰이 최신인지 확인 가능)
-const APP_VERSION = '2026.11.19-1';
+const APP_VERSION = '2026.11.29-1';
 // 과목: 설정 탭에서 JLPT / TOEIC 전환
 const SUBJECTS = {
   jlpt: {
@@ -61,6 +61,7 @@ const state = {
   scope: 'all',
   wrong: store.get('wrong', {}), // { wordId: 틀린 횟수 }
   quiz: null,
+  exam: null, // 모의고사 (mock.js)
 };
 if (!SUBJECTS[state.subject]) state.subject = 'jlpt';
 
@@ -77,6 +78,9 @@ function loadSubject() {
   state.query = '';
   state.revealed.clear();
   state.scope = 'all';
+  // 모의고사는 JLPT만
+  document.querySelector('[data-tab="mock"]').hidden = isToeic();
+  if (isToeic() && state.tab === 'mock') state.tab = 'list';
   document.getElementById('title').textContent = `${subject().name} 단어장`;
   document.title = `${subject().name} 단어장`;
 }
@@ -130,7 +134,9 @@ $levels.addEventListener('click', (e) => {
 $tabs.forEach((btn) =>
   btn.addEventListener('click', () => {
     if (state.quiz && !confirm('퀴즈를 그만둘까요?')) return;
+    if (state.exam && !state.exam.done && !confirm('모의고사를 그만둘까요? 기록은 남지 않아요.')) return;
     state.quiz = null;
+    stopExam();
     state.tab = btn.dataset.tab;
     render();
     window.scrollTo(0, 0);
@@ -138,13 +144,15 @@ $tabs.forEach((btn) =>
 );
 
 function render() {
-  document.body.classList.toggle('in-quiz', !!state.quiz);
+  document.body.classList.toggle('in-quiz', !!state.quiz || !!state.exam);
   document.body.classList.toggle('in-settings', state.tab === 'settings' && !state.quiz);
   $tabs.forEach((b) => b.classList.toggle('active', b.dataset.tab === state.tab));
   if (state.quiz) return state.quiz.done ? renderResult() : renderQuestion();
+  if (state.exam) return state.exam.done ? renderExamResult() : renderExam();
   if (state.tab === 'list') renderList();
   else if (state.tab === 'quiz') renderQuizSetup();
   else if (state.tab === 'settings') renderSettings();
+  else if (state.tab === 'mock') renderMockSetup();
   else renderWrong();
 }
 
@@ -425,14 +433,18 @@ function readingDecoys(target, others) {
 // 일본어 읽기로 말이 안 되는 형태는 보기에서 제외
 const plausible = (r) => !/^[ゃゅょっんー]|っ$|っっ|[ゃゅょ][ゃゅょ]|[あいうえおんっ][ゃゅょ]|([おこそとのほもよろごぞどぼぽうくすつぬふむゆるぐずぶぷょゅ]う)う/.test(r);
 
+// 레벨별 한자 부분 읽기 모음 (매 문제마다 만들면 느려서 한 번만 만듦).
+// 정답 단어 자신의 읽기가 섞여 있어도 정답과 같은 보기는 makeChoices 에서 걸러짐
+const readingPool = {};
 function otherReadingDecoys(parts, slots, others) {
-  const pool = others.filter(hasKanji).flatMap((w) => readingParts(w).filter((p) => p.kanji).map((p) => p.text));
+  const pool = (readingPool[state.level] ??= others.filter(hasKanji).flatMap((w) => readingParts(w).filter((p) => p.kanji).map((p) => p.text)));
   const decoys = [];
   for (let k = 0; k < 12; k++) {
     const i = slots[Math.floor(Math.random() * slots.length)];
     const len = parts[i].text.length;
     // 길이가 비슷한 읽기 중에서 고름
-    const near = shuffle(pool).sort((a, b) => Math.abs(a.length - len) - Math.abs(b.length - len)).slice(0, 20);
+    let near = [];
+    for (let d = 0; near.length < 20 && d < 10; d++) near = pool.filter((r) => Math.abs(r.length - len) <= d);
     const pick = near[Math.floor(Math.random() * near.length)];
     decoys.push(parts.map((p, j) => (j === i ? pick : p.text)).join(''));
   }
@@ -662,6 +674,11 @@ document.addEventListener('keydown', (e) => {
 // 상단 헤더 높이를 CSS 변수로 넘겨서 검색/필터 바가 그 아래에 고정되게 함
 const $top = document.querySelector('.top');
 new ResizeObserver(() => document.documentElement.style.setProperty('--top-h', `${$top.offsetHeight}px`)).observe($top);
+
+// 시험 중에 앱을 다시 열면 남은 시간으로 계속 (setInterval 은 백그라운드에서 멈출 수 있음)
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && state.exam && !state.exam.done) startExamTimer();
+});
 
 document.getElementById('version').textContent = `v${APP_VERSION}`;
 loadSubject();

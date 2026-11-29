@@ -223,3 +223,42 @@ body.in-quiz .top h1, body.in-settings .top h1 { margin-bottom: 0; }
 .sentence .blank { display: inline-block; width: 4.5em; border-bottom: 2px solid var(--accent); margin: 0 4px; vertical-align: baseline; }
 .info { background: var(--surface); border-radius: 14px; padding: 14px 16px; color: var(--muted); font-size: 14px; line-height: 1.7; }
 .card.tall .back .word { font-size: 32px; }
+
+/* 모의고사 */
+.tabbar button[hidden] { display: none; }
+.exam-plan { list-style: none; margin: 0; padding: 4px 16px; background: var(--surface); border-radius: 14px; box-shadow: var(--shadow); }
+.exam-plan li { display: flex; justify-content: space-between; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.exam-plan li:last-child { border-bottom: 0; }
+.exam-plan b { white-space: nowrap; }
+.exam-sec { margin: 14px 2px 10px; font-size: 13px; color: var(--muted); line-height: 1.5; }
+.exam-sec b { display: block; color: var(--text); font-size: 14px; }
+.exam-sec.quiet > span { display: none; }
+.passage { background: var(--surface); border-radius: 14px; padding: 14px 16px; font-size: 16px; line-height: 1.85; white-space: pre-wrap; box-shadow: var(--shadow); margin-bottom: 12px; max-height: 45vh; overflow-y: auto; }
+.exam-q { font-size: 19px; line-height: 1.7; margin: 6px 2px 14px; font-weight: 500; }
+.exam-q u { text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 5px; font-weight: 700; }
+.exam-q .slot { display: inline-block; min-width: 2.4em; border-bottom: 1.5px solid var(--text); margin: 0 3px; text-align: center; color: var(--accent); font-weight: 700; }
+.choice.picked { border-color: var(--accent); background: var(--accent-soft); }
+.choice.picked .n { background: var(--accent); color: #fff; }
+#exam-time { font-variant-numeric: tabular-nums; min-width: 44px; text-align: right; }
+#exam-time.low { color: var(--bad); font-weight: 700; }
+.exam-nav { display: flex; gap: 10px; margin-top: 14px; }
+.exam-nav button { flex: 1; margin: 0; }
+.exam-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 6px; margin: 18px 0 6px; }
+.exam-grid button { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 7px 0; font-size: 12px; color: var(--muted); }
+.exam-grid button.done { background: var(--surface-2); color: var(--text); }
+.exam-grid button.cur { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+.exam-review { display: grid; gap: 12px; margin: 14px 0; }
+.rv { background: var(--surface); border-radius: 14px; padding: 14px 16px; box-shadow: var(--shadow); border-left: 4px solid var(--ok); }
+.rv.bad { border-left-color: var(--bad); }
+.rv-head { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+.rv .exam-q { font-size: 16px; margin: 4px 0 8px; }
+.rv .passage { box-shadow: none; background: var(--surface-2); font-size: 14px; max-height: none; }
+.rv .passage summary { color: var(--accent); cursor: pointer; font-family: -apple-system, sans-serif; }
+.rv .passage .ko { color: var(--muted); font-family: -apple-system, sans-serif; font-size: 13px; }
+.rv-choices { margin: 0; padding-left: 22px; font-size: 15px; line-height: 1.8; }
+.rv-choices .correct { color: var(--ok); font-weight: 700; }
+.rv-choices .correct::after { content: ' ⭕'; }
+.rv-choices .wrong { color: var(--bad); text-decoration: line-through; }
+.rv-none { color: var(--bad); font-size: 13px; margin-top: 4px; }
+.rv-exp { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 13px; color: var(--muted); line-height: 1.6; }
+.ghost:disabled { opacity: 0.4; }
