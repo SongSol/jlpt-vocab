@@ -1,5 +1,5 @@
 // 배포할 때마다 올림 (앱 상단 오른쪽에 표시돼서 폰이 최신인지 확인 가능)
-const APP_VERSION = '2026.11.29-1';
+const APP_VERSION = '2026.12.05-1';
 // 과목: 설정 탭에서 JLPT / TOEIC 전환
 const SUBJECTS = {
   jlpt: {
@@ -10,6 +10,7 @@ const SUBJECTS = {
       reading: { title: '読み方 맞추기', desc: '한자를 보고 읽는 법 고르기', badge: 'あ', label: '읽는 법은?' },
       word: { title: '단어 맞추기', desc: '뜻을 보고 단어 고르기', badge: '字', label: '이 뜻의 단어는?' },
       sentence: { title: '문장 読み方', desc: '문장 속 밑줄 단어 읽기 (JLPT 문제1 형식)', badge: '文', label: '밑줄 친 단어의 읽는 법은?' },
+      grammar: { title: '문법', desc: '（　　）에 맞는 문법 고르기와 ★ 문장 배열 (모의고사 문제)', badge: '法', label: '（　　）에 들어갈 말은?' },
       mix: { title: '전부 섞기', desc: '세 가지 유형이 랜덤으로 출제', badge: '混' },
     },
   },
@@ -274,7 +275,23 @@ function renderWrong() {
 }
 
 // ---------- 퀴즈 설정 ----------
+// 문법 문제(data/mock_n*.js 의 grammar·order)를 단어처럼 다룰 수 있게 바꿈.
+// word 는 정답을 넣은 완성 문장, meaning 은 해설
+const grammarCache = {};
+function grammarItems() {
+  return (grammarCache[state.level] ??= (() => {
+    const bank = MOCK[state.level];
+    if (!bank) return [];
+    const make = (kind, x, i, full) => ({ id: `${state.level}-${kind}${i}`, word: full, reading: full, meaning: x.exp, gq: { kind, ...x } });
+    return [
+      ...bank.grammar.map((x, i) => make('g', x, i, x.q.replace('（　　）', x.c[x.a]))),
+      ...bank.order.map((x, i) => make('o', x, i, x.q.replace('{}', x.p.join('')))),
+    ];
+  })());
+}
+
 function quizPool() {
+  if (state.mode === 'grammar') return grammarItems();
   let pool = state.scope === 'wrong' ? wrongWords() : words();
   if (state.mode === 'reading') pool = pool.filter(hasKanji);
   if (state.mode === 'sentence' || state.mode === 'blank') pool = pool.filter((w) => w.examples);
@@ -300,11 +317,11 @@ function renderQuizSetup() {
         .join('')}
     </div>
 
-    <div class="section-title">범위</div>
+    ${state.mode === 'grammar' ? '' : `<div class="section-title">범위</div>
     <div class="seg" id="scope">
       <button data-scope="all" class="${state.scope === 'all' ? 'active' : ''}">전체 단어</button>
       <button data-scope="wrong" class="${state.scope === 'wrong' ? 'active' : ''}" ${wrongCount ? '' : 'disabled style="opacity:.4"'}>오답만 (${wrongCount})</button>
-    </div>
+    </div>`}
 
     <div class="section-title">문제 수</div>
     <div class="seg" id="count">
@@ -484,6 +501,12 @@ function startQuiz(pool) {
         const target = { ...w, word: ex.marked, reading: ex.reading };
         return { word: w, mode, example: ex, answer: ex.reading, choices: makeChoices('reading', target) };
       }
+      if (mode === 'grammar') {
+        const g = w.gq;
+        return g.kind === 'g'
+          ? { word: w, mode, answer: g.c[g.a], choices: shuffle(g.c) }
+          : { word: w, mode, answer: g.p[g.s], choices: shuffle(g.p) };
+      }
       if (mode === 'blank') {
         // 예문의 빈칸에 들어갈 단어 고르기. 오답은 같은 품사 단어
         const ex = w.examples[Math.floor(Math.random() * w.examples.length)];
@@ -510,8 +533,15 @@ function renderQuestion() {
   const ex = q.example;
   const answered = qz.picked !== null;
   const isOk = qz.picked === answer;
+  const g = w.gq;
   const prompt =
-    q.mode === 'sentence'
+    q.mode === 'grammar'
+      ? `<div class="sentence jp">${
+          g.kind === 'g'
+            ? esc(g.q).replace('（　　）', '（<span class="blank"></span>）')
+            : esc(g.q).replace('{}', g.p.map((_, i) => `<span class="slot">${i === g.s ? '★' : ''}</span>`).join(''))
+        }</div>`
+      : q.mode === 'sentence'
       ? `<div class="sentence jp">${esc(ex.before)}<u>${esc(ex.marked)}</u>${esc(ex.after)}</div>`
       : q.mode === 'blank'
         ? `<div class="sentence en">${esc(ex.before)}<span class="blank"></span>${esc(ex.after)}</div>`
@@ -528,17 +558,18 @@ function renderQuestion() {
     </div>
 
     <div class="card-wrap">
-      <div class="card ${answered ? 'flipped' : ''} ${ex ? 'tall' : ''}">
+      <div class="card ${answered ? 'flipped' : ''} ${ex ? 'tall' : ''} ${g ? 'gram' : ''}">
         <div class="face front">
-          <span class="label">${m.label}</span>
+          <span class="label">${g?.kind === 'o' ? '★에 들어갈 말은?' : m.label}</span>
           ${prompt}
         </div>
         <div class="face back ${answered ? (isOk ? 'ok' : 'bad') : ''}">
           <span class="result">${answered ? (isOk ? '정답 ⭕' : '오답 ❌') : ''}</span>
+          ${g ? `<div class="gram-ans jp">${esc(w.word)}</div><div class="ex-ko">${esc(w.meaning)}</div>` : `
           ${w.pos ? `<div class="reading">${POS[w.pos]}</div>` : hasKanji(w) ? `<div class="reading">${esc(w.reading)}</div>` : ''}
           <div class="word">${esc(w.word)}</div>
           <div class="meaning">${esc(w.meaning)}</div>
-          ${ex ? `<div class="ex-ko">${esc(ex.before + ex.marked + ex.after)}<br />${esc(ex.ko)}</div>` : ''}
+          ${ex ? `<div class="ex-ko">${esc(ex.before + ex.marked + ex.after)}<br />${esc(ex.ko)}</div>` : ''}`}
         </div>
       </div>
     </div>
@@ -574,12 +605,13 @@ function pick(choice) {
   const { word: w, answer } = qz.questions[qz.idx];
   const ok = choice === answer;
   qz.picked = choice;
+  // 문법 문제는 단어가 아니라서 오답노트에는 넣지 않음
   if (ok) {
     qz.score++;
-    delete state.wrong[w.id];
+    if (!w.gq) delete state.wrong[w.id];
   } else {
     qz.missed.push(w);
-    state.wrong[w.id] = (state.wrong[w.id] || 0) + 1;
+    if (!w.gq) state.wrong[w.id] = (state.wrong[w.id] || 0) + 1;
   }
   saveWrong();
   if (navigator.vibrate) navigator.vibrate(ok ? 15 : [30, 40, 30]);
